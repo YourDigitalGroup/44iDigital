@@ -678,6 +678,7 @@ function cmsBlogRegenListing($posts) {
     }
     $src = preg_replace('~(<select id="filter-topic"[^>]*>)[\s\S]*?(</select>)~', '$1' . cmsBlogTopicOptionsHtml($posts) . '$2', $src, 1);
     if ($src !== null) $src = cmsBlogListingSeo($src, $posts);
+    if ($src !== null) { require_once __DIR__ . '/blog_chrome.php'; $src = cmsBlogListingChrome($src, PUBLIC_HTML); }
     if ($src === null || $src === $orig) return false;
     return file_put_contents($f, $src) !== false;
 }
@@ -828,7 +829,7 @@ function cmsWriteFile($body) {
     // (blog.html, blog-*.html, data/posts.json) stay CMS-managed on purpose.
     $repoManaged = ['index.html','why-44i.html','book-a-demo.html','onboarding.html','glossary.html',
         'privacy.html','terms.html','accessibility.html','who-we-serve.html','nav.js','willow.js',
-        'adaptify.js','shared.css','interior.css','robots.txt','llms.txt','.htaccess','.user.ini','_fourge_gate.php','admin/gate_token.php','admin/form_guard.php','favicon.ico','site.webmanifest'];
+        'adaptify.js','shared.css','interior.css','robots.txt','llms.txt','.htaccess','.user.ini','_fourge_gate.php','admin/gate_token.php','admin/form_guard.php','admin/blog_chrome.php','favicon.ico','site.webmanifest'];
     $repoPrefixes = ['services/','program/','who-we-serve/','stories/','assets/og/','assets/favicon/'];
     $isRepoManaged = in_array($relNorm, $repoManaged, true);
     foreach ($repoPrefixes as $pref) { if (strpos($relNorm, $pref) === 0) $isRepoManaged = true; }

@@ -3981,6 +3981,7 @@ async function generateTLPs(){
   renderTLPPreviews();
 }
 
+const US_STATE_NAMES={AL:'Alabama',AK:'Alaska',AZ:'Arizona',AR:'Arkansas',CA:'California',CO:'Colorado',CT:'Connecticut',DE:'Delaware',DC:'District of Columbia',FL:'Florida',GA:'Georgia',HI:'Hawaii',ID:'Idaho',IL:'Illinois',IN:'Indiana',IA:'Iowa',KS:'Kansas',KY:'Kentucky',LA:'Louisiana',ME:'Maine',MD:'Maryland',MA:'Massachusetts',MI:'Michigan',MN:'Minnesota',MS:'Mississippi',MO:'Missouri',MT:'Montana',NE:'Nebraska',NV:'Nevada',NH:'New Hampshire',NJ:'New Jersey',NM:'New Mexico',NY:'New York',NC:'North Carolina',ND:'North Dakota',OH:'Ohio',OK:'Oklahoma',OR:'Oregon',PA:'Pennsylvania',RI:'Rhode Island',SC:'South Carolina',SD:'South Dakota',TN:'Tennessee',TX:'Texas',UT:'Utah',VT:'Vermont',VA:'Virginia',WA:'Washington',WV:'West Virginia',WI:'Wisconsin',WY:'Wyoming'};
 async function tlpRewrite(srcHtml, page, city, state, apiKey){
   const cityState=state?city+', '+state:city;
   // Extract body text content to send (keep payload reasonable)
@@ -4042,17 +4043,23 @@ function tlpBuildHtml(srcHtml, ai, city, state, page){
       }
     });
   }
-  // 6. LocalBusiness schema
+  // 6. Service-in-a-market schema. The business has ONE location (the
+  //    Organization's headquarters); a city page describes a market it serves,
+  //    so it must not claim a LocalBusiness with a city address — that reads as a
+  //    branch office that doesn't exist.
+  const pageUrl=(_site&&_site.website||'').replace(/\/+$/,'')+'/'+slugify(page.id)+'-'+slugify(city);
+  const area={"@type":"City","name":city}; const stateName=US_STATE_NAMES[String(state||'').toUpperCase()]||state;
+  if(stateName) area.containedInPlace={"@type":"State","name":stateName};
   const schema='<script type="application/ld+json">'+JSON.stringify({
-    "@context":"https://schema.org","@type":"LocalBusiness",
-    "name":(_site&&_site.name||'')+' — '+cityState,
-    "areaServed":{"@type":"City","name":city},
-    "address":{"@type":"PostalAddress","addressLocality":city,"addressRegion":state||''},
-    "url":(_site&&_site.website||'')
+    "@context":"https://schema.org","@type":"Service","@id":pageUrl+'#service',
+    "name":(ai&&ai.title?String(ai.title).split(' | ')[0]:(decodeHtml(page.title||'')||(_site&&_site.name)||'')+' — '+cityState),
+    "serviceType":"White label digital marketing","url":pageUrl,
+    "provider":{"@id":(_site&&_site.website||'').replace(/\/+$/,'')+'/#organization'},
+    "areaServed":area
   })+'<\/script>';
   html=html.replace(/<\/head>/i, schema+'\n</head>');
   // 7. Self-canonical + ensure indexable
-  const canonical='<link rel="canonical" href="'+(_site&&_site.website||'')+'/'+slugify(page.id)+'-'+slugify(city)+'">';
+  const canonical='<link rel="canonical" href="'+pageUrl+'">';
   html=html.replace(/<\/head>/i, canonical+'\n</head>');
   return html;
 }
@@ -5069,7 +5076,10 @@ function articleSeoHead(post,bodyHtml){
   const title=decodeHtml(post.title||''), desc=decodeHtml(post.excerpt||'').replace(/\s+/g,' ').trim().slice(0,300);
   const image=post.featured||(BASE+'/assets/og/og-44i-default.jpg');
   const words=String(bodyHtml||'').replace(/<[^>]+>/g,' ').split(/\s+/).filter(w=>/[A-Za-z]/.test(w)).length;
-  const author={'@type':'Person',name:decodeHtml(post.author||'44i Digital')}; if(post.authorRole) author.jobTitle=decodeHtml(post.authorRole);
+  // A company byline ("44i Digital", "The 44i Digital Team") is the Organization, not a Person.
+  const authorName=decodeHtml(post.author||'44i Digital').trim();
+  const author=/^(the\s+)?44i\s+digital(\s+team)?$/i.test(authorName)?{'@id':ORG}:{'@type':'Person',name:authorName};
+  if(post.authorRole&&author['@type']) author.jobTitle=decodeHtml(post.authorRole);
   const graph=[
     {'@type':'WebSite','@id':SITE,url:BASE+'/',name:'44i Digital',publisher:{'@id':ORG},inLanguage:'en-US'},
     {'@type':'BreadcrumbList','@id':url+'#breadcrumb',itemListElement:[
@@ -5649,18 +5659,23 @@ async function genAllSEO(){ const pages=getPageList(); for(const p of pages){ aw
 function seoBuildSchema(pg,s,canon){
   const g=seoGlobal(), site=_site||{}, graph=[];
   if(g.includeOrg!==false && site.name){
-    const org={'@type':g.orgType||'Organization', name:site.name};
-    const base=normSiteBase(); if(base) org.url=base;
+    // Same @id as the site's hand-written Organization block, so search engines
+    // read them as ONE entity (the Sioux Falls headquarters), not two.
+    const base=normSiteBase();
+    const org={'@type':g.orgType||'Organization','@id':base?base+'/#organization':undefined, name:site.name};
+    if(base) org.url=base;
     if(site.logo) org.logo=site.logo;
     if(site.phone) org.telephone=site.phone;
     if(site.email) org.email=site.email;
     const a=site.address||{};
-    if(a.street||a.city) org.address={'@type':'PostalAddress',streetAddress:a.street||'',addressLocality:a.city||'',addressRegion:a.state||'',postalCode:a.zip||'',addressCountry:a.country||'US'};
+    // Only a complete street address: a blank streetAddress/postalCode node is a
+    // malformed address, and the full one lives on the Organization block.
+    if(a.street&&a.city){ const ad={'@type':'PostalAddress',streetAddress:a.street,addressLocality:a.city}; if(a.state)ad.addressRegion=a.state; if(a.zip)ad.postalCode=a.zip; ad.addressCountry=a.country||'US'; org.address=ad; }
     const sameAs=Object.values(site.social||{}).filter(Boolean); if(sameAs.length) org.sameAs=sameAs;
     graph.push(org);
   }
   const type=s.schemaType||'WebPage';
-  if(type&&type!=='none'){ const node={'@type':type, name:s.title||pg.label||pg.title||''}; if(canon)node.url=canon; if(s.description)node.description=s.description; graph.push(node); }
+  if(type&&type!=='none'){ const node={'@type':type,'@id':canon?canon+'#webpage':undefined, name:s.title||pg.label||pg.title||''}; if(canon)node.url=canon; if(s.description)node.description=s.description; graph.push(node); }
   return graph.length?{'@context':'https://schema.org','@graph':graph}:null;
 }
 function seoInjectIntoHtml(html,pg,base){

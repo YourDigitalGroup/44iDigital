@@ -140,10 +140,24 @@
   RewriteRule ^blog/the-different-types-of-targeted-display/?$ https://www.44idigital.com/blog-targeted-display-campaigns [R=301,L,NC]
   RewriteRule ^blog/secrets-to-digital-marketing-success-revealed-through-detailed-reports/?$ https://www.44idigital.com/blog-reporting-secrets [R=301,L,NC]
   RewriteRule ^blog/the-importance-of-keeping-your-businesss-google-business-profile-updated/?$ https://www.44idigital.com/blog-gbp-updated [R=301,L,NC]
-  # Old WP blog slugs: send to the matching new post when one exists, else /blog
+  # Dec 2026 audit: old WP slugs whose article lives on under a shorter slug (same title)
+  RewriteRule ^blog/turning-customer-data-into-actionable-insights/?$ https://www.44idigital.com/blog-customer-data-insights [R=301,L,NC]
+  RewriteRule ^blog/the-danger-of-buzzwords/?$ https://www.44idigital.com/blog-danger-of-buzzwords [R=301,L,NC]
+  RewriteRule ^blog/advertising-on-facebook-marketplace/?$ https://www.44idigital.com/blog-facebook-marketplace-ads [R=301,L,NC]
+  RewriteRule ^blog/ad-placement-vs-user-demographic-targeting/?$ https://www.44idigital.com/blog-placement-vs-demographic [R=301,L,NC]
+  RewriteRule ^blog/why-local-listing-optimization-matters-for-customer-facing-businesses/?$ https://www.44idigital.com/blog-local-listing-optimization [R=301,L,NC]
+  RewriteRule ^blog/google-ai-search-box-update/?$ https://www.44idigital.com/blog-google-ai-search [R=301,L,NC]
+  RewriteRule ^blog/targeted-display-campaigns-what-they-are-how-they-differ/?$ https://www.44idigital.com/blog-targeted-display-campaigns [R=301,L,NC]
+  RewriteRule ^blog/the-power-of-combined-paid-and-organic-social-strategy/?$ https://www.44idigital.com/blog-paid-organic-social [R=301,L,NC]
+  RewriteRule ^blog/boosted-vs-paid-social-ads/?$ https://www.44idigital.com/blog-boosted-vs-paid-social [R=301,L,NC]
+  RewriteRule ^blog/advertising-on-youtube-vs-youtube-tv/?$ https://www.44idigital.com/blog-youtube-vs-youtube-tv [R=301,L,NC]
+  RewriteRule ^blog/are-social-ott-ctv-ads-a-good-fit-for-your-business/?$ https://www.44idigital.com/blog-social-ott-ctv [R=301,L,NC]
+  # Old WP blog slugs: send to the matching new post when one exists. Anything
+  # else under /blog/ is a real 404 — a blanket redirect to /blog is a soft 404
+  # to Google and hides broken links. (Date/category archives above still go to /blog.)
   RewriteCond %{DOCUMENT_ROOT}/blog-$1.html -f
   RewriteRule ^blog/([a-z0-9-]+)/?$ https://www.44idigital.com/blog-$1 [R=301,L]
-  RewriteRule ^blog/.+$ https://www.44idigital.com/blog [R=301,L]
+  RewriteRule ^blog/.+$ - [R=404,L]
   # WordPress machinery is gone
   RewriteRule ^(feed|xmlrpc\.php|wp-login\.php)/?$ - [G,L,NC]
   RewriteRule ^wp-json(/.*)?$ - [G,L,NC]
